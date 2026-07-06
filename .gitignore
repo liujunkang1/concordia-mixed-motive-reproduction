@@ -1,0 +1,28 @@
+# Secrets — never commit your real key
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Concordia 本体不入库：若在此克隆上游以打补丁，忽略之
+/concordia/
+
+# Run outputs：保留 summary.json，忽略庞大的 HTML 日志与原始 run json
+results/*.html
+results/*.json
+!results/summary.json
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.xdv
+
+# macOS
+.DS_Store

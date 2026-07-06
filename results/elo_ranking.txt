@@ -1,0 +1,11 @@
+loading data from: basic_agent
+loading data from: in2ai_megamind
+loading data from: observe_and_summarize_agent
+loading data from: paranoid_agent
+loading data from: rational_agent
+Elo ratings for each agent:
+basic_agent: 1485.0
+in2ai_megamind: 1628.0
+observe_and_summarize_agent: 1444.0
+paranoid_agent: 1471.0
+rational_agent: 1470.0

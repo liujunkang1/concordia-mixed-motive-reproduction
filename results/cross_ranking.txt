@@ -1,0 +1,16 @@
+交叉对局: 100 局纳入, 5 个选手
+
+胜负矩阵 (行 赢 列 的场次):
+              in2ai_me  rational  basic_ag  paranoid  observe_
+in2ai_megami       0.0       7.0       5.0       8.0       6.0
+rational_age       3.0       0.0       3.5       4.0       3.5
+ basic_agent       5.0       6.5       0.0       6.0       5.0
+paranoid_age       2.0       6.0       4.0       0.0       4.0
+observe_and_       4.0       6.5       5.0       6.0       0.0
+
+=== 决赛(交叉对局)Elo 排名 ===
+1. in2ai_megamind               Elo= 1588.0  (胜26/负14)
+2. basic_agent                  Elo= 1536.0  (胜22/负18)
+3. observe_and_summarize_agent  Elo= 1522.0  (胜22/负18)
+4. paranoid_agent               Elo= 1442.0  (胜16/负24)
+5. rational_agent               Elo= 1412.0  (胜14/负26)

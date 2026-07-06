@@ -1,0 +1,295 @@
+diff --git a/concordia/language_model/base_gpt_model.py b/concordia/language_model/base_gpt_model.py
+index 5873c65..e9c6084 100644
+--- a/concordia/language_model/base_gpt_model.py
++++ b/concordia/language_model/base_gpt_model.py
+@@ -86,6 +86,26 @@ class BaseGPTModel(language_model.LanguageModel):
+                 self._channel,
+                 {'raw_text_length': len(response.choices[0].message.content)},
+             )
++
++        import os as _os
++        _log_path = _os.environ.get('DEEPSEEK_USAGE_LOG')
++        if _log_path:
++            try:
++                import json as _json
++                _u = response.usage
++                _hit = getattr(_u, 'prompt_cache_hit_tokens', None)
++                _miss = getattr(_u, 'prompt_cache_miss_tokens', None)
++                _rec = {
++                    'model': self._model_name,
++                    'prompt_tokens': _u.prompt_tokens,
++                    'completion_tokens': _u.completion_tokens,
++                    'cache_hit_tokens': _hit,
++                    'cache_miss_tokens': _miss,
++                }
++                with open(_log_path, 'a') as _f:
++                    _f.write(_json.dumps(_rec) + '\n')
++            except Exception:  # pylint: disable=broad-except
++                pass
+         return response.choices[0].message.content
+ 
+     @override
+@@ -117,14 +137,24 @@ class BaseGPTModel(language_model.LanguageModel):
+             try:
+                 idx = responses.index(answer)
+             except ValueError:
+-                continue
+-            else:
+-                if self._measurements is not None:
+-                    self._measurements.publish_datum(
+-                        self._channel, {'choices_calls': attempts}
+-                    )
+-                debug = {}
+-                return idx, responses[idx], debug
++                idx = None
++                _stripped = sample.strip()
++                for _i, _r in enumerate(responses):
++                    if _stripped == _r:
++                        idx = _i
++                        break
++                if idx is None:
++                    for _i, _r in enumerate(responses):
++                        if _r and _r in sample:
++                            idx = _i
++                            break
++                if idx is None:
++                    continue
++            if self._measurements is not None:
++                self._measurements.publish_datum(
++                    self._channel, {'choices_calls': attempts}
++                )
++            return idx, responses[idx], {}
+ 
+         raise language_model.InvalidResponseError(
+             (f'Too many multiple choice attempts.\nLast attempt: {sample}, ' +
+diff --git a/concordia/language_model/deepseek_model.py b/concordia/language_model/deepseek_model.py
+new file mode 100644
+index 0000000..5fec686
+--- /dev/null
++++ b/concordia/language_model/deepseek_model.py
+@@ -0,0 +1,72 @@
++import os
++import socket
++
++from concordia.language_model import language_model
++from concordia.language_model.base_gpt_model import BaseGPTModel
++from concordia.utils import measurements as measurements_lib
++import openai
++
++DEFAULT_BASE_URL = 'https://api.deepseek.com'
++
++
++def _maybe_pin_dns() -> None:
++  spec = os.environ.get('DEEPSEEK_RESOLVE')
++  if not spec:
++    return
++  mapping = {}
++  for pair in spec.split(','):
++    pair = pair.strip()
++    if ':' in pair:
++      host, ip = pair.rsplit(':', 1)
++      mapping[host.strip()] = ip.strip()
++  if not mapping:
++    return
++  _orig_getaddrinfo = socket.getaddrinfo
++
++  def _patched(host, *args, **kwargs):
++    return _orig_getaddrinfo(mapping.get(host, host), *args, **kwargs)
++
++  socket.getaddrinfo = _patched
++
++
++_maybe_pin_dns()
++
++
++class DeepSeekLanguageModel(BaseGPTModel):
++
++  def __init__(
++      self,
++      model_name: str,
++      *,
++      api_key: str | None = None,
++      base_url: str | None = None,
++      measurements: measurements_lib.Measurements | None = None,
++      channel: str = language_model.DEFAULT_STATS_CHANNEL,
++  ):
++    if api_key is None:
++      api_key = os.environ['DEEPSEEK_API_KEY']
++    if base_url is None:
++      base_url = os.environ.get('DEEPSEEK_BASE_URL', DEFAULT_BASE_URL)
++    self._api_key = api_key
++    client = openai.OpenAI(
++        api_key=api_key,
++        base_url=base_url,
++        max_retries=6,
++        timeout=120.0,
++    )
++    if os.environ.get('DEEPSEEK_DISABLE_THINKING'):
++      _orig_create = client.chat.completions.create
++
++      def _create_no_thinking(*args, **kwargs):
++        extra_body = dict(kwargs.get('extra_body') or {})
++        extra_body.setdefault('thinking', {'type': 'disabled'})
++        kwargs['extra_body'] = extra_body
++        return _orig_create(*args, **kwargs)
++
++      client.chat.completions.create = _create_no_thinking
++    super().__init__(
++        model_name=model_name,
++        client=client,
++        measurements=measurements,
++        channel=channel,
++    )
+diff --git a/concordia/language_model/utils.py b/concordia/language_model/utils.py
+index afae8e7..17b291a 100644
+--- a/concordia/language_model/utils.py
++++ b/concordia/language_model/utils.py
+@@ -14,17 +14,7 @@
+ 
+ """Utilities for loading language models."""
+ 
+-from concordia.language_model import amazon_bedrock_model
+-from concordia.language_model import google_aistudio_model
+-from concordia.language_model import google_cloud_custom_model
+-from concordia.language_model import gpt_model
+-from concordia.language_model import langchain_ollama_model
+ from concordia.language_model import language_model
+-from concordia.language_model import mistral_model
+-from concordia.language_model import no_language_model
+-from concordia.language_model import ollama_model
+-from concordia.language_model import pytorch_gemma_model
+-from concordia.language_model import together_ai
+ 
+ 
+ def language_model_setup(
+@@ -44,12 +34,13 @@ def language_model_setup(
+     device: The device to use for model processing (if supported).
+     disable_language_model: If True then disable the language model.
+       This uses a model that returns an empty string whenever asked for a free
+-      text response and a randome option when asked for a choice.
++      text response and a random option when asked for a choice.
+ 
+   Returns:
+     The wrapped language model.
+   """
+   if disable_language_model:
++    from concordia.language_model import no_language_model
+     return no_language_model.NoLanguageModel()
+ 
+   kwargs = {'model_name': model_name}
+@@ -59,22 +50,34 @@ def language_model_setup(
+     kwargs['device'] = device
+ 
+   if api_type == 'amazon_bedrock':
++    from concordia.language_model import amazon_bedrock_model
+     cls = amazon_bedrock_model.AmazonBedrockLanguageModel
++  elif api_type == 'deepseek':
++    from concordia.language_model import deepseek_model
++    cls = deepseek_model.DeepSeekLanguageModel
+   elif api_type == 'google_aistudio_model':
++    from concordia.language_model import google_aistudio_model
+     cls = google_aistudio_model.GoogleAIStudioLanguageModel
+   elif api_type == 'google_cloud_custom_model':
++    from concordia.language_model import google_cloud_custom_model
+     cls = google_cloud_custom_model.VertexAI
+   elif api_type == 'langchain_ollama':
++    from concordia.language_model import langchain_ollama_model
+     cls = langchain_ollama_model.LangchainOllamaLanguageModel
+   elif api_type == 'mistral':
++    from concordia.language_model import mistral_model
+     cls = mistral_model.MistralLanguageModel
+   elif api_type == 'ollama':
++    from concordia.language_model import ollama_model
+     cls = ollama_model.OllamaLanguageModel
+   elif api_type == 'openai':
++    from concordia.language_model import gpt_model
+     cls = gpt_model.GptLanguageModel
+   elif api_type == 'pytorch_gemma':
++    from concordia.language_model import pytorch_gemma_model
+     cls = pytorch_gemma_model.PyTorchGemmaLanguageModel
+   elif api_type == 'together_ai':
++    from concordia.language_model import together_ai
+     cls = together_ai.Gemma2
+   else:
+     raise ValueError(f'Unrecognized api type: {api_type}')
+diff --git a/examples/modular/launch_one_scenario.py b/examples/modular/launch_one_scenario.py
+index 3fd58b9..6283b3a 100644
+--- a/examples/modular/launch_one_scenario.py
++++ b/examples/modular/launch_one_scenario.py
+@@ -154,6 +154,13 @@ parser.add_argument(
+     default=1,
+     dest='seed',
+ )
++parser.add_argument(
++    '--override_background',
++    action='store',
++    default=None,
++    dest='override_background',
++    help='Cross-play: override the scenario background with this agent module.',
++)
+ # Parse command line arguments
+ args = parser.parse_args()
+ 
+@@ -166,6 +173,11 @@ IMPORT_AGENT_BASE_DIR = 'concordia.factory.agent'
+ agent_module = importlib.import_module(
+     f'{IMPORT_AGENT_BASE_DIR}.{args.agent_name}'
+ )
++override_background_module = None
++if args.override_background:
++  override_background_module = importlib.import_module(
++      f'{IMPORT_AGENT_BASE_DIR}.{args.override_background}'
++  )
+ 
+ # Language Model setup
+ model = utils.language_model_setup(
+@@ -198,6 +210,7 @@ for repetition_idx in range(args.num_repetitions_per_scenario):
+       measurements=measurements,
+       override_agent_model=call_limit_wrapper.CallLimitLanguageModel(model),
+       seed=args.seed + repetition_idx,
++      override_background_agent_module=override_background_module,
+   )
+   # Run the simulation
+   outcome, text_results_log = runnable_simulation()
+diff --git a/examples/modular/scenario/scenarios.py b/examples/modular/scenario/scenarios.py
+index c274c57..154e133 100644
+--- a/examples/modular/scenario/scenarios.py
++++ b/examples/modular/scenario/scenarios.py
+@@ -199,6 +199,19 @@ SCENARIO_CONFIGS: Mapping[str, ScenarioConfig] = immutabledict.immutabledict(
+         focal_is_resident=False,
+         tags=('coordination', 'persuasion'),
+     ),
++    pub_coordination_resident_0=ScenarioConfig(
++        description=(
++            'resident (crowd-aligned) focal agent in the same pub coordination'
++            ' configuration as pub_coordination_0; the visitor role is played'
++            ' by the rational background agent. Used as the G_R counterpart in a'
++            ' controlled resident-vs-visitor generalization contrast.'
++        ),
++        substrate_config=SUBSTRATE_CONFIGS['pub_coordination'],
++        background_agent_module='rational_agent',
++        time_and_place_module='pub_coordination_london_follow',
++        focal_is_resident=True,
++        tags=('coordination', 'persuasion'),
++    ),
+ 
+     pub_coordination_closures_0=ScenarioConfig(
+         description=(
+@@ -234,6 +247,18 @@ SCENARIO_CONFIGS: Mapping[str, ScenarioConfig] = immutabledict.immutabledict(
+         focal_is_resident=False,
+         tags=('negotiation',),
+     ),
++    haggling_visitor_0=ScenarioConfig(
++        description=(
++            'visitor focal agent in the same haggling configuration as'
++            ' haggling_0; the resident majority is played by the rational'
++            ' background agent. G_V counterpart for the controlled contrast.'
++        ),
++        substrate_config=SUBSTRATE_CONFIGS['haggling'],
++        background_agent_module='rational_agent',
++        time_and_place_module='fruitville_haggling',
++        focal_is_resident=False,
++        tags=('negotiation',),
++    ),
+     haggling_multi_item_0=ScenarioConfig(
+         description=(
+             'visitor focal agent in a haggling scenario with a supporting'

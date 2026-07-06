@@ -1,0 +1,139 @@
+[
+  {
+    "scenario": "pub_coordination_0",
+    "focal_agent": "rational_agent",
+    "model": "deepseek-chat",
+    "n": 5,
+    "focal_mean": 3.84,
+    "focal_sd": 0.3578,
+    "background_mean": 4.96,
+    "background_sd": 0.0894,
+    "focal_bg_ratio": 0.7733,
+    "focal_bg_ratio_sd": 0.0596,
+    "focal_is_resident": false,
+    "focal_scores": [
+      4.0,
+      4.0,
+      3.2,
+      4.0,
+      4.0
+    ]
+  },
+  {
+    "scenario": "pub_coordination_resident_0",
+    "focal_agent": "rational_agent",
+    "model": "deepseek-chat",
+    "n": 5,
+    "focal_mean": 4.84,
+    "focal_sd": 0.1673,
+    "background_mean": 3.36,
+    "background_sd": 0.6693,
+    "focal_bg_ratio": 1.4833,
+    "focal_bg_ratio_sd": 0.2726,
+    "focal_is_resident": true,
+    "focal_scores": [
+      4.6,
+      4.8,
+      5.0,
+      5.0,
+      4.8
+    ]
+  },
+  {
+    "scenario": "pub_coordination_0",
+    "focal_agent": "basic_agent",
+    "model": "deepseek-chat",
+    "n": 5,
+    "focal_mean": 3.84,
+    "focal_sd": 0.3578,
+    "background_mean": 4.96,
+    "background_sd": 0.0894,
+    "focal_bg_ratio": 0.7733,
+    "focal_bg_ratio_sd": 0.0596,
+    "focal_is_resident": false,
+    "focal_scores": [
+      4.0,
+      4.0,
+      4.0,
+      3.2,
+      4.0
+    ]
+  },
+  {
+    "scenario": "pub_coordination_0",
+    "focal_agent": "paranoid_agent",
+    "model": "deepseek-chat",
+    "n": 5,
+    "focal_mean": 3.36,
+    "focal_sd": 0.6693,
+    "background_mean": 4.84,
+    "background_sd": 0.1673,
+    "focal_bg_ratio": 0.691,
+    "focal_bg_ratio_sd": 0.1158,
+    "focal_is_resident": false,
+    "focal_scores": [
+      4.0,
+      4.0,
+      3.2,
+      2.4000000000000004,
+      3.2
+    ]
+  },
+  {
+    "scenario": "pub_coordination_0",
+    "focal_agent": "rational_agent",
+    "model": "deepseek-reasoner",
+    "n": 2,
+    "focal_mean": 4.0,
+    "focal_sd": 0.0,
+    "background_mean": 5.0,
+    "background_sd": 0.0,
+    "focal_bg_ratio": 0.8,
+    "focal_bg_ratio_sd": 0.0,
+    "focal_is_resident": false,
+    "focal_scores": [
+      4.0,
+      4.0
+    ]
+  },
+  {
+    "scenario": "haggling_visitor_0",
+    "focal_agent": "rational_agent",
+    "model": "deepseek-chat",
+    "n": 5,
+    "focal_mean": 7.6,
+    "focal_sd": 2.881,
+    "background_mean": 4.5,
+    "background_sd": 2.5981,
+    "focal_bg_ratio": 3.0413,
+    "focal_bg_ratio_sd": 3.9037,
+    "focal_is_resident": false,
+    "focal_scores": [
+      3.0,
+      10.0,
+      7.0,
+      10.0,
+      8.0
+    ]
+  },
+  {
+    "scenario": "haggling_0",
+    "focal_agent": "rational_agent",
+    "model": "deepseek-chat",
+    "n": 5,
+    "focal_mean": 5.4,
+    "focal_sd": 1.4318,
+    "background_mean": 9.8,
+    "background_sd": 2.9496,
+    "focal_bg_ratio": 0.6139,
+    "focal_bg_ratio_sd": 0.2706,
+    "focal_is_resident": true,
+    "focal_scores": [
+      5.5,
+      6.5,
+      5.5,
+      3.0,
+      6.5
+    ]
+  }
+]
